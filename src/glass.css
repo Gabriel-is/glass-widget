@@ -1,0 +1,114 @@
+/* Shared glass surface + animated glow ring. Driven by CSS variables set in config.js. */
+@property --ang {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.glass {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, var(--hl, 0.22)) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.07) 100%),
+    var(--grad, linear-gradient(135deg, var(--tint-a, rgba(255,255,255,.1)) 0%, var(--tint-b, rgba(255,255,255,.04)) 100%));
+  background-size: 100% 100%, 100% 100%;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+/* Previews have no acrylic behind them: paint the base tint too. */
+.glass.with-base {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, var(--hl, 0.22)) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.07) 100%),
+    var(--grad, linear-gradient(135deg, var(--tint-a) 0%, var(--tint-b) 100%)),
+    linear-gradient(var(--base), var(--base));
+  background-size: 100% 100%, 100% 100%, 100% 100%;
+}
+/* slow-moving gradient */
+.glass.flow { background-size: 100% 100%, 300% 300%; animation: gflow calc(14s / var(--fs, 1)) ease-in-out infinite; }
+.glass.with-base.flow { background-size: 100% 100%, 300% 300%, 100% 100%; animation-name: gflow3; }
+@keyframes gflow { 0%, 100% { background-position: 0 0, 0% 50%; } 50% { background-position: 0 0, 100% 50%; } }
+@keyframes gflow3 { 0%, 100% { background-position: 0 0, 0% 50%, 0 0; } 50% { background-position: 0 0, 100% 50%, 0 0; } }
+
+.glass::before,
+.glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+/* ring: a masked border */
+.glass::before {
+  padding: var(--gw, 2px);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  z-index: 2;
+}
+/* inner glow */
+.glass::after {
+  box-shadow: inset 0 0 22px 2px var(--g1-soft, rgba(124, 92, 255, 0.45));
+  z-index: 1;
+}
+
+.glow-solid::before, .glow-breathe::before, .glow-chase::before, .glow-duo::before, .glow-rainbow::before,
+.glow-pulse::before, .glow-flicker::before, .glow-twin::before, .glow-theme::before, .glow-wave::before { opacity: 1; }
+.glow-pulse::after, .glow-flicker::after, .glow-theme::after, .glow-wave::after { opacity: .8; }
+.glow-twin::after { opacity: .45; }
+.glow-solid::after, .glow-breathe::after, .glow-duo::after, .glow-rainbow::after { opacity: 0.8; }
+.glow-chase::after { opacity: 0.45; }
+
+.glow-solid::before { background: var(--g1); }
+
+.glow-breathe::before { background: var(--g1); animation: gw-breathe calc(3.2s / var(--gs, 1)) ease-in-out infinite; }
+.glow-breathe::after { animation: gw-breathe calc(3.2s / var(--gs, 1)) ease-in-out infinite; }
+
+.glow-chase::before {
+  background: conic-gradient(from var(--ang), transparent 0deg, transparent 230deg, var(--g1) 320deg, #ffffff 352deg, transparent 360deg);
+  animation: gw-spin calc(3.5s / var(--gs, 1)) linear infinite;
+}
+
+.glow-duo::before {
+  background: conic-gradient(from var(--ang), var(--g1), var(--g2), var(--g1), var(--g2), var(--g1));
+  animation: gw-spin calc(6s / var(--gs, 1)) linear infinite;
+}
+
+.glow-rainbow::before {
+  background: conic-gradient(from var(--ang), #ff2d55, #ff9500, #ffd60a, #34c759, #00c7be, #0a84ff, #bf5af2, #ff2d55);
+  animation: gw-spin calc(5s / var(--gs, 1)) linear infinite;
+}
+.glow-rainbow::after {
+  box-shadow: inset 0 0 22px 2px rgba(255, 45, 85, 0.45);
+  animation: gw-hue calc(5s / var(--gs, 1)) linear infinite;
+}
+
+/* heartbeat: two quick beats then rest */
+.glow-pulse::before, .glow-pulse::after { background: var(--g1); animation: gw-beat calc(1.6s / var(--gs, 1)) ease-out infinite; }
+.glow-pulse::after { background: none; }
+@keyframes gw-beat { 0% { opacity: .25; } 10% { opacity: 1; } 20% { opacity: .35; } 30% { opacity: 1; } 55%, 100% { opacity: .25; } }
+/* neon tube flicker */
+.glow-flicker::before { background: var(--g1); animation: gw-flick calc(4s / var(--gs, 1)) steps(1) infinite; }
+.glow-flicker::after { animation: gw-flick calc(4s / var(--gs, 1)) steps(1) infinite; }
+@keyframes gw-flick { 0%, 18%, 22%, 25%, 53%, 57%, 100% { opacity: 1; } 20%, 24%, 55% { opacity: .2; } }
+/* two comets chasing */
+.glow-twin::before {
+  background: conic-gradient(from var(--ang), transparent 0deg, transparent 110deg, var(--g1) 160deg, #fff 178deg, transparent 180deg, transparent 290deg, var(--g2) 340deg, #fff 358deg, transparent 360deg);
+  animation: gw-spin calc(4s / var(--gs, 1)) linear infinite;
+}
+/* the theme's own colors flowing round the edge */
+.glow-theme::before { background: conic-gradient(from var(--ang), var(--theme-ring)); animation: gw-spin calc(7s / var(--gs, 1)) linear infinite; }
+/* whole border slowly cycles through hues */
+.glow-wave::before { background: var(--g1); animation: gw-hue calc(8s / var(--gs, 1)) linear infinite; }
+.glow-wave::after { animation: gw-hue calc(8s / var(--gs, 1)) linear infinite; }
+@keyframes gw-spin { to { --ang: 360deg; } }
+@keyframes gw-breathe { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes gw-hue { to { filter: hue-rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .glass::before, .glass::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; }
+}

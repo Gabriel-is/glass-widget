@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Storage</title>
+  <link rel="stylesheet" href="/src/storage.css">
+</head>
+<body>
+  <div class="app">
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="tb-title" data-tauri-drag-region>
+        <img src="/icons/storage-192.png" alt="" width="20" height="20">
+        <span data-tauri-drag-region>Storage</span>
+        <span class="tb-sub" id="scan-when" data-tauri-drag-region></span>
+      </div>
+      <div class="tb-actions">
+        <span class="scan-status" id="scan-status" aria-live="polite"></span>
+        <button class="btn" id="scan" type="button">Scan now</button>
+      </div>
+      <div class="tb-controls">
+        <button class="tb-btn" id="tb-min" type="button" aria-label="Minimize">
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5h8" stroke="currentColor" stroke-width="1.2"/></svg>
+        </button>
+        <button class="tb-btn" id="tb-max" type="button" aria-label="Maximize">
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+        </button>
+        <button class="tb-btn tb-close" id="tb-close" type="button" aria-label="Close">
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.2"/></svg>
+        </button>
+      </div>
+    </header>
+    <nav class="jump" id="jump" aria-label="Sections">
+      <a href="#drives">Drives</a><a href="#over-time">Over time</a><a href="#landed">What landed when</a><a href="#have">What you have</a><a href="#back">Get space back</a><a href="#biggest">Biggest</a><a href="#nas">NAS</a>
+    </nav>
+    <main class="content" id="content" tabindex="-1"></main>
+  </div>
+  <div class="tip" id="tip" role="tooltip" hidden></div>
+  <script type="module" src="/src/storage.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "location": { "name": "Chicago", "lat": 41.8781, "lon": -87.6298 },
+  "units": "fahrenheit",
+  "clock24h": false,
+  "calendars": [
+    { "name": "Personal", "ics": "", "color": "#a5d8ff" },
+    { "name": "Work", "ics": "", "color": "#e8590c" }
+  ],
+  "material": "acrylic",
+  "acrylicTint": [16, 20, 40, 70],
+  "glassTop": 0.22
+}
