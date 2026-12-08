@@ -277,6 +277,24 @@ fn is_placeholder(_md: &fs::Metadata) -> bool {
     false
 }
 
+/// The signed-in user's SID, lower-case (e.g. "s-1-5-21-…"), from `whoami /user`. Cached.
+fn current_sid() -> Option<String> {
+    static SID: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    SID.get_or_init(|| {
+        let mut cmd = std::process::Command::new("whoami");
+        cmd.args(["/user", "/fo", "csv", "/nh"]);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        let out = cmd.output().ok()?;
+        let text = String::from_utf8_lossy(&out.stdout).to_lowercase();
+        text.split(',').map(|x| x.trim().trim_matches('"').to_string()).find(|x| x.starts_with("s-1-"))
+    })
+    .clone()
+}
+
 fn secs_of(t: std::io::Result<SystemTime>) -> Option<i64> {
     t.ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64)
 }
@@ -320,7 +338,17 @@ fn walk_root(st: &Storage, root: &Path, cfg: &ScanConfig, acc: &mut Acc, now: i6
                     continue;
                 }
                 let mut forced = item.forced.clone();
-                if forced.is_none() {
+                // $Recycle.Bin holds one folder per account (by SID). Only the signed-in user's is what
+                // "Empty Recycle Bin" clears; others are leftovers from old installs or other accounts.
+                let parent_is_bin = item.path.file_name().map(|n| n.to_string_lossy().eq_ignore_ascii_case("$recycle.bin")).unwrap_or(false);
+                if forced.is_none() && parent_is_bin && name_l.starts_with("s-1-") {
+                    let mine = current_sid().map(|sid| sid == name_l).unwrap_or(true);
+                    let reason = if mine { "Recycle Bin" } else { "Recycle bin left by another or old account" };
+                    acc.junk.push(Junk { path: path_s.clone(), kind: "marked", reason, bytes: 0, files: 0 });
+                    stack.push(Item { path, forced: Some(("junk".to_string(), acc.junk.len() - 1)), in_repo });
+                    continue;
+                }
+                if forced.is_none() && name_l != "$recycle.bin" {
                     let mk = core::marked_junk_dir(&name_l).map(|r| ("marked", r, "junk")).or_else(|| {
                         core::build_junk_dir(&name_l)
                             .or_else(|| if name_l == "target" && has_cargo { Some("Rust build output (cargo clean)") } else { None })

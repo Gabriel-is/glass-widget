@@ -127,7 +127,9 @@ export function reclaimPlan(scan, encode) {
   const acts = [];
   if (!scan) return acts;
   const sum = (arr) => arr.reduce((s, x) => s + (x.bytes || 0), 0);
-  const marked = (scan.junk || []).filter((j) => j.kind === 'marked' && j.reason !== 'Recycle Bin');
+  const OLD_BIN = 'Recycle bin left by another or old account';
+  const marked = (scan.junk || []).filter((j) => j.kind === 'marked' && j.reason !== 'Recycle Bin' && j.reason !== OLD_BIN);
+  const oldBins = (scan.junk || []).filter((j) => j.reason === OLD_BIN);
   const recycle = (scan.junk || []).filter((j) => j.reason === 'Recycle Bin');
   const build = (scan.junk || []).filter((j) => j.kind === 'build');
   if (encode?.pendingGb > 0.5) {
@@ -146,7 +148,8 @@ export function reclaimPlan(scan, encode) {
   const dupeBytes = dupes.reduce((s, d) => s + d.reclaim, 0);
   if (dupeBytes) acts.push({ id: 'dupes', title: 'Likely duplicates', bytes: dupeBytes, detail: `${dupes.length} big files that exist more than once with the same name and size.`, how: 'Check which copy to keep.', list: dupes.map((d) => ({ path: d.path, bytes: d.reclaim, note: `${d.count} copies` })) });
   if (scan.downloadsOld?.bytes) acts.push({ id: 'downloads', title: 'Old installers and archives in Downloads', bytes: scan.downloadsOld.bytes, detail: `${scan.downloadsOld.count} setup files, zips and ISOs older than 30 days.`, how: 'Installers you already ran are safe to delete.', list: scan.downloadsOld.top });
-  if (sum(recycle)) acts.push({ id: 'recycle', title: 'Recycle Bin', bytes: sum(recycle), detail: 'Already deleted, still taking space.', how: 'Right-click the Recycle Bin → Empty Recycle Bin.', list: recycle });
+  if (sum(oldBins)) acts.push({ id: 'oldbins', title: 'Recycle bins from old Windows accounts', bytes: sum(oldBins), detail: `${oldBins.length} recycle-bin folder${oldBins.length === 1 ? '' : 's'} owned by another account or an old Windows install. Emptying your Recycle Bin doesn't touch these.`, how: 'Delete them from an admin PowerShell (paths in the list); they hold only already-deleted files.', list: oldBins.map((j) => ({ path: j.path, bytes: j.bytes })) });
+  if (sum(recycle)) acts.push({ id: 'recycle', title: 'Recycle Bin', bytes: sum(recycle), detail: 'Already deleted, still taking space (your account only).', how: 'Right-click the Recycle Bin → Empty Recycle Bin, then Scan now.', list: recycle });
   return acts.sort((a, b) => b.bytes - a.bytes);
 }
 

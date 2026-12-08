@@ -6,12 +6,13 @@ import {
   CAT_COLORS, fmtBytes, GB, monthLabel, monthSeries, nowMonthKey, bigMonths, driveHistory, cleanups,
   scanDelta, reclaimPlan, disposable, nasPlan, uniqueVolumes
 } from './storagemath.js';
+import { normalize } from './config.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const content = $('#content');
 const DRIVE_COLORS = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#ff375f', '#64d2ff', '#ffd60a', '#ac8e68'];
-const S = { data: null, hidden: new Set(['system', 'apps']), months: 24, poll: 0 };
+const S = { data: null, hidden: new Set(['system', 'apps']), months: 24, poll: 0, cfg: null, acts: [], reported: 0 };
 
 const catLabel = (id) => S.data?.scan?.categories?.find((c) => c.id === id)?.label || id;
 const ago = (secs) => {
@@ -195,12 +196,15 @@ function have(d) {
 function back(d) {
   if (!d.scan) return '';
   const acts = reclaimPlan(d.scan, d.encode);
+  S.acts = acts;
   const done = d.encode?.done;
+  const linked = !!(S.cfg?.supabase?.token && S.cfg?.supabase?.url && S.cfg?.supabase?.key);
+  const ask = (i) => `<div class="ask"><button type="button" class="btn ghost" data-claude-copy="${i}">Copy for Claude</button>${linked ? `<button type="button" class="btn ghost" data-claude-send="${i}">Send to Claude</button>` : ''}</div>`;
   const list = (a) => (a.list || []).length ? `<div class="list">${a.list.slice(0, 60).map((x) => `<div class="lrow"><span class="p" title="${esc(x.path)}">${esc(x.path)}</span><span class="n">${fmtBytes(x.bytes)}${x.note ? ` · ${esc(x.note)}` : x.count ? ` · ${x.count} files` : ''}</span><button type="button" class="link" data-reveal="${esc(x.path)}">Show</button></div>`).join('')}</div>` : '';
   return `<section class="s" id="back"><h2>Get space back</h2>
     <p class="lede">Biggest wins first. Nothing here deletes anything by itself: each card says how, and “Show” opens the folder in Explorer.</p>
     <div class="acts">${acts.map((a) => `<details class="act"><summary><span class="gb">${a.estimate ? '≈ ' : ''}${fmtBytes(a.bytes)}<small>${a.estimate ? 'estimate' : 'to free'}</small></span>
-      <span><div class="at">${esc(a.title)}</div><div class="ad">${esc(a.detail)}</div><div class="how">${esc(a.how)}</div></span><span class="chev">${(a.list || []).length ? '›' : ''}</span></summary>${list(a)}</details>`).join('') || '<div class="panel empty">Nothing obvious to clean up. Nice.</div>'}</div>
+      <span><div class="at">${esc(a.title)}</div><div class="ad">${esc(a.detail)}</div><div class="how">${esc(a.how)}</div></span><span class="chev">${(a.list || []).length ? '›' : ''}</span></summary>${ask(acts.indexOf(a))}${list(a)}</details>`).join('') || '<div class="panel empty">Nothing obvious to clean up. Nice.</div>'}</div>
     ${done?.ok ? `<p class="saved">The encode runner has finished ${done.ok.toLocaleString()} re-encode${done.ok === 1 ? '' : 's'}${done.savedGb ? `, saving about ${fmtBytes(done.savedGb * GB)}` : ''}.${done.fail ? ` ${done.fail} failed and kept their originals.` : ''}</p>` : ''}
     <p class="hint" style="margin-top:12px">Also worth a look: TV you’ve already watched (Plex shows it as watched), and installed games you haven’t played in months (Steam → Library → sort by last played). Neither is detected automatically yet.</p>
   </section>`;
@@ -275,8 +279,10 @@ function renderStatus() {
 }
 
 async function load() {
+  if (!S.cfg) { try { S.cfg = normalize(await invoke('get_config')); } catch { S.cfg = normalize({}); } }
   try { S.data = await invoke('storage_overview'); } catch (e) { content.innerHTML = `<div class="empty">Couldn’t read storage data: ${esc(e)}</div>`; return; }
   render();
+  reportScan();
   if (S.data.status?.running) startPolling();
 }
 function startPolling() {
@@ -291,6 +297,28 @@ function startPolling() {
   }, 2000);
 }
 
+// ---------- Claude: copy a card as a request, send it straight to Claude, keep a live report ----------
+function claudeText(a) {
+  const d = S.data || {};
+  const when = d.scan?.at ? new Date(d.scan.at * 1000).toLocaleString() : 'unknown';
+  const items = (a.list || []).slice(0, 200).map((x) => `- ${x.path}  (${fmtBytes(x.bytes)}${x.note ? `, ${x.note}` : ''})`).join('\n');
+  return `From my Glass Widget storage dashboard (scan ${when}):\n\n${a.title}: about ${fmtBytes(a.bytes)} to free.\n${a.detail}\nSuggested: ${a.how}\n${items ? `\nItems:\n${items}\n` : ''}\nPlease help me clean this up. Check before deleting anything that isn't clearly junk.`;
+}
+async function rpc(fn, body) {
+  const sb = S.cfg.supabase;
+  return JSON.parse(await invoke('post_json', { url: `${sb.url.replace(/\/$/, '')}/rest/v1/rpc/${fn}`, apikey: sb.key, body: JSON.stringify(body) }));
+}
+// After each scan, push a compact summary so any Claude session can see the PC's storage (pc_reports).
+async function reportScan() {
+  const sb = S.cfg?.supabase;
+  const d = S.data;
+  if (!sb?.token || !sb.url || !sb.key || !d?.scan?.at || S.reported === d.scan.at) return;
+  S.reported = d.scan.at;
+  const acts = reclaimPlan(d.scan, d.encode).map((a) => ({ id: a.id, title: a.title, bytes: a.bytes, detail: a.detail, how: a.how, list: (a.list || []).slice(0, 100) }));
+  const drives = (d.drives || []).map((x) => ({ letter: x.letter, kind: x.kind, total: x.total, free: x.free, label: x.label }));
+  try { await rpc('widget_report', { p_token: sb.token, p_device: d.host || 'PC', p_kind: 'storage', p_data: { scanAt: d.scan.at, drives, totals: d.scan.totals, actions: acts, largest: (d.scan.largest || []).slice(0, 30) } }); } catch (e) { console.warn('report', e); }
+}
+
 // ---------- interactions ----------
 document.addEventListener('click', async (e) => {
   const t = e.target;
@@ -302,6 +330,19 @@ document.addEventListener('click', async (e) => {
   const cat = t.closest('[data-cat]');
   if (cat) { const c = cat.dataset.cat; S.hidden.has(c) ? S.hidden.delete(c) : S.hidden.add(c); render(); return; }
   if (t.closest('#months-toggle')) { S.months = S.months === 24 ? 60 : 24; render(); return; }
+  const cc = t.closest('[data-claude-copy]'), cs = t.closest('[data-claude-send]');
+  if (cc || cs) {
+    e.preventDefault(); e.stopPropagation();
+    const a = S.acts[Number((cc || cs).dataset.claudeCopy ?? (cc || cs).dataset.claudeSend)];
+    if (!a) return;
+    const btn = cc || cs, label = btn.textContent;
+    try {
+      if (cc) { await navigator.clipboard.writeText(claudeText(a)); btn.textContent = 'Copied'; }
+      else { const r = await rpc('widget_ask', { p_token: S.cfg.supabase.token, p_source: 'glass-storage', p_title: a.title, p_body: claudeText(a) }); btn.textContent = r?.ok ? 'Sent ✓' : 'Failed'; }
+    } catch (err) { btn.textContent = 'Failed'; flashTip(e, String(err)); }
+    setTimeout(() => { btn.textContent = label; }, 1800);
+    return;
+  }
   const cp = t.closest('[data-copytext]');
   if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copytext); cp.textContent = 'Copied'; setTimeout(() => { cp.textContent = 'Copy'; }, 1400); } catch { cp.textContent = 'Select + Ctrl+C'; } return; }
   const rv = t.closest('[data-reveal]');
