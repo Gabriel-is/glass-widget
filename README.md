@@ -114,3 +114,7 @@ CI (`.github/workflows/build.yml`) builds the installer on every push. Pushing a
 - **Show desktop:** Win+D (Show desktop) may hide the widget along with other windows. If so, left-click the tray icon to bring it back.
 - **Corners:** these use the standard Windows 11 rounding (about 8 px).
 - **Stay glassy when not focused:** this uses the legacy acrylic accent, which on some GPUs can lag slightly while you drag the widget. If it does, switch the material to Blur.
+
+## License
+
+AGPL-3.0-or-later (see LICENSE): you can use, change and share it, but any copy or modified version, including one run as a service, has to stay open source under the same license.
