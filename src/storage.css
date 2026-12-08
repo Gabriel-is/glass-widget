@@ -148,3 +148,6 @@ tr.clickable:hover td { background: rgba(255,255,255,.03); }
 
 @media (max-width: 1100px) { .hero, .two, .nas-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .scan-status .bar i { animation: none; } .content { scroll-behavior: auto; } }
+
+.act .ask { display: flex; gap: 8px; padding: 0 18px 12px; justify-content: flex-end; }
+.act .ask .btn { font-size: 12px; padding: 5px 12px; }
