@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { normalize, applyAppearance } from './config.js';
+import { paceGlow } from './pace.js';
 import { clamp, tempLevel, zoomFor, buildPrompt, BASE, ZMIN, ZMAX } from './statsmath.js';
 
 const card = document.getElementById('card');
@@ -142,6 +143,7 @@ async function pollEvents() {
 async function loadCfg() {
   try { cfg = normalize(await invoke('get_config')); } catch { cfg = normalize({}); }
   applyAppearance(card, cfg.appearance);
+  paceGlow(card);
 }
 
 card.addEventListener('click', (e) => {
