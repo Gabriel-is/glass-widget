@@ -6,6 +6,7 @@ import { icon } from './icons.js';
 import { weatherUrl, shapeWeather } from './weather.js';
 import { occurrences } from './calendar.js';
 import { normalize, applyAppearance } from './config.js';
+import { paceGlow } from './pace.js';
 import { renderTiles, enabledTiles, setStorage } from './tiles.js';
 
 const card = document.getElementById('card');
@@ -81,6 +82,7 @@ async function loadConfig() {
   }
   S.cfg = normalize(raw);
   applyAppearance(card, S.cfg.appearance);
+  paceGlow(card);
 }
 
 async function loadWeather() {
